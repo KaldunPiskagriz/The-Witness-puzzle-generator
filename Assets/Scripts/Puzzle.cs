@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public static class Puzzle
 {
@@ -16,6 +17,7 @@ public static class Puzzle
     const int defaultSpriteSize = 256;
     const int defaultScreenWidth = 1920;
     const int defaultScreenHeight = 1080;
+    static readonly Vector3 halfScreen = new Vector3(defaultScreenWidth / 2, defaultScreenHeight / 2, 0);
 
     /// <summary>
     /// set of all 4 directions in (x, y) style. +y = up, +x = right, -y = down, -x = left 
@@ -38,24 +40,29 @@ public static class Puzzle
     {
         int puzzleFieldSize = (int)(Math.Min(defaultScreenHeight, defaultScreenWidth) * 0.8);
         float widthScale = (puzzleFieldSize / Math.Max(puzzle.puzzleSizeX, puzzle.puzzleSizeY)) / (puzzleFieldSize / minimalPuzzleSize) * 25;
+        int tileSize = puzzleFieldSize / Math.Max(puzzle.puzzleSizeX, puzzle.puzzleSizeY);
+        puzzle.puzzleFieldSize = puzzleFieldSize;
+        puzzle.widthScale = widthScale;
+        puzzle.tileSize = tileSize;
+        puzzle.zeroPoint = new int2(puzzle.puzzleSizeX * tileSize / -2, puzzle.puzzleSizeY * tileSize / -2) + 
+            new int2((int)halfScreen.x, (int)halfScreen.y);
         //clear previous puzzle
         for (int i = puzzleGeometryHolder.transform.childCount - 1; i >= 0; i--)
         {
             GameObject.Destroy(puzzleGeometryHolder.transform.GetChild(i).gameObject);
         }
         //draw grid
-        int tileSize = puzzleFieldSize / Math.Max(puzzle.puzzleSizeX, puzzle.puzzleSizeY);
         for (int i = 0; i < puzzle.puzzleSizeX + 1; i++)
         {
             GameObject path = GameObject.Instantiate(squarePrefab, puzzleGeometryHolder.transform);
-            path.transform.position = new Vector3(tileSize * i - puzzle.puzzleSizeX * tileSize / 2, 0, 0);
+            path.transform.position = new Vector3(tileSize * i - puzzle.puzzleSizeX * tileSize / 2, 0, 0) + halfScreen;
             path.transform.localScale =
                 new Vector3(widthScale, tileSize * puzzle.puzzleSizeY, 1);
         }
         for (int i = 0; i < puzzle.puzzleSizeY + 1; i++)
         {
             GameObject path = GameObject.Instantiate(squarePrefab, puzzleGeometryHolder.transform);
-            path.transform.position = new Vector3(0, tileSize * i - puzzle.puzzleSizeY * tileSize / 2, 0);
+            path.transform.position = new Vector3(0, tileSize * i - puzzle.puzzleSizeY * tileSize / 2, 0) + halfScreen;
             path.transform.localScale =
                 new Vector3(tileSize * puzzle.puzzleSizeX, widthScale, 1);
         }
@@ -66,18 +73,18 @@ public static class Puzzle
             for(int j = -1; j <= 1; j+=2)
             {
                 corner = GameObject.Instantiate(circlePrefab, puzzleGeometryHolder.transform);
-                corner.transform.position = new Vector3(puzzle.puzzleSizeX * tileSize / 2 * i, puzzle.puzzleSizeY * tileSize / 2 * j, 0);
+                corner.transform.position = new Vector3(puzzle.puzzleSizeX * tileSize / 2 * i, puzzle.puzzleSizeY * tileSize / 2 * j, 0) + halfScreen;
                 corner.transform.localScale = new Vector3(widthScale, widthScale, 1);
             }
         }
+        puzzle.pathRadius = widthScale / 2;
         //draw entry point
         GameObject entryPoint = GameObject.Instantiate(circlePrefab, puzzleGeometryHolder.transform);
         entryPoint.transform.position = new Vector3(tileSize * puzzle.entryPoint.x - puzzle.puzzleSizeX * tileSize / 2, 
-            tileSize * puzzle.entryPoint.y - puzzle.puzzleSizeY * tileSize / 2, 0);
+            tileSize * puzzle.entryPoint.y - puzzle.puzzleSizeY * tileSize / 2, 0) + halfScreen;
         entryPoint.transform.localScale = new Vector3(widthScale * 3f, widthScale * 3f, 1);
-        var collider = entryPoint.AddComponent<CircleCollider2D>();
-        collider.radius = 0.5f;
         puzzle.entryPointGO = entryPoint;
+        puzzle.entryPointRadius = widthScale * 3f / 2f;
         //draw exit
         GameObject exitPath = GameObject.Instantiate(squarePrefab, puzzleGeometryHolder.transform);
         if (puzzle.exitDirection.y == 0)
@@ -89,11 +96,11 @@ public static class Puzzle
         exitPath.transform.position = new Vector3(
             puzzle.exitPoint.x * tileSize - puzzle.puzzleSizeX * tileSize / 2 + 20 * puzzle.exitDirection.x,
             puzzle.exitPoint.y * tileSize - puzzle.puzzleSizeY * tileSize / 2 + 20 * puzzle.exitDirection.y,
-            0);
+            0) + halfScreen;
         exitEnd.transform.position = new Vector3(
             puzzle.exitPoint.x * tileSize - puzzle.puzzleSizeX * tileSize / 2 + 40 * puzzle.exitDirection.x,
             puzzle.exitPoint.y * tileSize - puzzle.puzzleSizeY * tileSize / 2 + 40 * puzzle.exitDirection.y,
-            0);
+            0) + halfScreen;
     }
 
     public static PuzzleGeometry GeneratePuzzle(int sizeX = minimalPuzzleSize, int sizeY = minimalPuzzleSize)
@@ -146,23 +153,23 @@ public static class Puzzle
         }
         puzzle.exitDirection = possibleExitDirections[rand.Next(possibleExitDirections.Count)];
         //generate puzzle geometry
-        puzzle.geometry = new PuzzleJunction[sizeY, sizeX]; //(y, x); (0, 0) is left down corner; +x = →; +y = ↑; 
-        for(int i = 0; i < sizeY; i++)
+        puzzle.geometry = new PuzzleJunction[sizeY + 1, sizeX + 1]; //(y, x); (0, 0) is left down corner; +x = →; +y = ↑; 
+        for(int i = 0; i <= sizeY; i++)
         {
-            for(int j = 0; j < sizeX; j++)
+            for(int j = 0; j <= sizeX; j++)
             {
                 puzzle.geometry[i, j] = new PuzzleJunction();
             }
         }
-        for (int i = 0; i < sizeY; i++)
+        for (int i = 0; i <= sizeY; i++)
         {
-            for (int j = 0; j < sizeX; j++)
+            for (int j = 0; j <= sizeX; j++)
             {
                 puzzle.geometry[i, j].position = new int2(j, i);
                 foreach(var dir in DirectionsInt2)
                 {
                     int2 testPos = puzzle.geometry[i, j].position + dir;
-                    if (testPos.x < 0 || testPos.x >= sizeX || testPos.y < 0 || testPos.y >= sizeY) continue;
+                    if (testPos.x < 0 || testPos.x >= sizeX + 1 || testPos.y < 0 || testPos.y >= sizeY + 1) continue;
                     puzzle.geometry[i, j].neighbors.Add(new PuzzleNeighbour(dir, puzzle.geometry[testPos.y, testPos.x]));
                 }
             }
@@ -181,8 +188,15 @@ public static class Puzzle
         /// 2-dimensional array of PuzzleJunctions in (y, x) style; (0, 0) is left down corner; +x = →; +y = ↑; 
         /// </summary>
         public PuzzleJunction[,] geometry;
+        public float entryPointRadius;
+        public float pathRadius;
 
         public GameObject entryPointGO;
+
+        public int puzzleFieldSize;
+        public float widthScale;
+        public int tileSize;
+        public int2 zeroPoint;
     }
 
     public class PuzzleJunction
