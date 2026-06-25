@@ -17,6 +17,6 @@ public class CanvasHandler : MonoBehaviour
 
     public void GenerateButton()
     {
-        PuzzleController.GetComponent<PuzzlleController>().GenerateNewPuzzle();
+        PuzzleController.GetComponent<PuzzleController>().GenerateNewPuzzle();
     }
 }
