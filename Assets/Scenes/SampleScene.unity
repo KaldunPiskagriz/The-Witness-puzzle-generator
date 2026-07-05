@@ -1081,8 +1081,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 712.9834, y: 198.10913}
-  m_SizeDelta: {x: 439.9667, y: 311.7818}
+  m_AnchoredPosition: {x: 706.9133, y: 35.428406}
+  m_SizeDelta: {x: 427.8266, y: 637.1433}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
