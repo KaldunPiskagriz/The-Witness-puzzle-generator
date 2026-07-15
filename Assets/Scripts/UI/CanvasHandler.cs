@@ -1,13 +1,20 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 public class CanvasHandler : MonoBehaviour
 {
-    [SerializeField]
-    GameObject PuzzleController;
+    [SerializeField] GameObject PuzzleController;
+
+    [SerializeField] GameObject SensSlider;
+    [SerializeField] GameObject SensInputFuield;
+
+    public static float sensitivity = 1;
 
     void Start()
     {
-        
+        SensInputFuield.GetComponent<TMP_InputField>().text = sensitivity.ToString();
     }
 
     void Update()
@@ -15,8 +22,17 @@ public class CanvasHandler : MonoBehaviour
         
     }
 
-    public void GenerateButton()
+    public void GenerateButton() => PuzzleController.GetComponent<PuzzleController>().GenerateNewPuzzle();
+
+    public void OnSensSliderValueChanged() 
     {
-        PuzzleController.GetComponent<PuzzleController>().GenerateNewPuzzle();
+        sensitivity = SensSlider.GetComponent<UnityEngine.UI.Slider>().value;
+        SensInputFuield.GetComponent<TMP_InputField>().text = sensitivity.ToString();
     }
+    public void OnSensInputFieldValueChanged() 
+    {
+        float.TryParse(SensInputFuield.GetComponent<TMP_InputField>().text, out sensitivity);
+        SensSlider.GetComponent<UnityEngine.UI.Slider>().value = sensitivity;
+    } 
+    
 }
