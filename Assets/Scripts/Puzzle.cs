@@ -99,6 +99,7 @@ public static class Puzzle
         public Vector2 entryPoint;
         public Vector2Int exitPoint;
         public Vector2Int exitDirection;
+        public Vector2Int exitWorldPosition;
         /// <summary>
         /// 2-dimensional array of PuzzleJunctions in (y, x) style; (0, 0) is left down corner; +x = →; +y = ↑; 
         /// </summary>

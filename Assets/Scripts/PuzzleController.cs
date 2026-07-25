@@ -48,7 +48,7 @@ public class PuzzleController : MonoBehaviour
     DrawingPathPart tempPart;
     Vector2Int currentEndPoint = Vector2Int.zero;
     Vector2Int nextJunctionPosition = new Vector2Int(-1, -1);
-    Vector2 virtualMousePosition = Vector2.zero;
+    Vector2Int virtualMousePosition = Vector2Int.zero;
 
     const float minimalSizeScale = 50;
     const int defaultSpriteSize = 256;
@@ -83,7 +83,7 @@ public class PuzzleController : MonoBehaviour
         }
         temp.Append($"\n{Mouse.current.delta.ReadValue()}");
         debugText.GetComponent<TextMeshProUGUI>().text = temp.ToString();
-        tempCircle.transform.position = virtualMousePosition;
+        tempCircle.transform.position = new Vector3(virtualMousePosition.x, virtualMousePosition.y, 1);
     }
 
     void ProcessDrawingOnPath()
@@ -94,9 +94,9 @@ public class PuzzleController : MonoBehaviour
             virtualMousePosition.x = currentJunctionWorldPosition.x;
         DrawingPathPart drawingPathPart = drawingPath[drawingPath.Count - 1];
         Vector2Int currentWorldPos = currentJunctionWorldPosition;
-        UpdateLastDrawingPart(currentWorldPos, drawingPathPart, Vector2Int.zero);
+        UpdateDrawingPart(currentWorldPos, drawingPathPart, Vector2Int.zero);
         Vector2Int nextPos = PuzzlePositionToWorld(nextJunctionPosition);
-        Vector2 mouseRelativePosToNextjunction = virtualMousePosition - new Vector2(nextPos.x, nextPos.y);
+        Vector2Int mouseRelativePosToNextjunction = virtualMousePosition - new Vector2Int(nextPos.x, nextPos.y);
         if (mouseRelativePosToNextjunction.magnitude < currentPuzzle.pathRadius * 2)
         {
             drawingState = DrawingState.ChoosingDirection;
@@ -106,9 +106,8 @@ public class PuzzleController : MonoBehaviour
         }
         else
         {
-            nextPos = new Vector2Int(currentJunctionWorldPosition.x, currentJunctionWorldPosition.y);
-            mouseRelativePosToNextjunction = virtualMousePosition - new Vector2(nextPos.x, nextPos.y);
-            if (mouseRelativePosToNextjunction.magnitude < currentPuzzle.pathRadius * 2)
+            Vector2Int mouseRelativePosToCurrentJunction = virtualMousePosition - currentJunctionWorldPosition;
+            if (mouseRelativePosToCurrentJunction.magnitude < currentPuzzle.pathRadius * 2)
             {
                 drawingState = DrawingState.ChoosingDirection;
                 drawingPath[drawingPath.Count - 1].Dispose();
@@ -129,7 +128,8 @@ public class PuzzleController : MonoBehaviour
                 testDirection = new Vector2Int(Math.Sign(mouseRelativePosToCurrentJunctiuon.x), 0);
             else
                 testDirection = new Vector2Int(0, Math.Sign(mouseRelativePosToCurrentJunctiuon.y));
-            if (currentJunction.neighbors.Any(item => item.direction.Equals(testDirection)))
+            if (currentJunction.neighbors.Any(item => item.direction == testDirection)
+                || (currentJunction.position == currentPuzzle.exitPoint && testDirection == currentPuzzle.exitDirection))
             {
                 drawingDirection = testDirection;
             }
@@ -145,7 +145,7 @@ public class PuzzleController : MonoBehaviour
                     DrawingPathPart drawingPathPart = drawingPath[drawingPath.Count - 1];
                     tempPart.SetActive(false);
                     Vector2Int currentWorldPos = PuzzlePositionToWorld(currentPath[currentPath.Count - 2].junction.position);
-                    UpdateLastDrawingPart(currentWorldPos, drawingPathPart, Vector2Int.zero);
+                    UpdateDrawingPart(currentWorldPos, drawingPathPart, Vector2Int.zero);
                 }
                 else
                 {
@@ -153,11 +153,11 @@ public class PuzzleController : MonoBehaviour
                     if (drawingPath.Count > 0)
                     {
                         DrawingPathPart drawingPathPart = drawingPath[drawingPath.Count - 1];
-                        UpdateLastDrawingPart(PuzzlePositionToWorld(currentPath[currentPath.Count - 2].junction.position),
+                        UpdateDrawingPart(PuzzlePositionToWorld(currentPath[currentPath.Count - 2].junction.position),
                             drawingPathPart, currentWorldPos);
                     }
                     tempPart.SetActive(true);
-                    UpdateLastDrawingPart(currentWorldPos, tempPart, Vector2Int.zero);
+                    UpdateDrawingPart(currentWorldPos, tempPart, Vector2Int.zero);
                 }
             }
         }
@@ -165,13 +165,15 @@ public class PuzzleController : MonoBehaviour
         {
             drawingState = DrawingState.OnPath;
             Vector2Int testPos = currentJunction.position + drawingDirection;
-            if (currentPath.Count > 1 && currentPuzzle.geometry[testPos.y, testPos.x] == currentPath[currentPath.Count - 2].junction)
+            //if (currentJunction.position != currentPuzzle.exitPoint && drawingDirection != currentPuzzle.exitDirection &&
+            //    currentPath.Count > 1 && currentPuzzle.geometry[testPos.y, testPos.x] == currentPath[currentPath.Count - 2].junction)
+            if (drawingDirection == currentPath[currentPath.Count - 1].sourceDirection)
             {
                 currentPath.RemoveAt(currentPath.Count - 1);
                 tempPart.SetActive(false);
                 currentJunction = currentPath[currentPath.Count - 1].junction;
                 drawingDirection *= -1;
-                currentEndPoint = currentJunctionWorldPosition + drawingDirection * (int)(currentPuzzle.tileSize - currentPuzzle.pathRadius * 2);
+                currentEndPoint = currentJunctionWorldPosition + drawingDirection * (int)(currentPuzzle.tileSize);
                 nextJunctionPosition = currentJunction.position + drawingDirection;
             }
             else
@@ -179,7 +181,12 @@ public class PuzzleController : MonoBehaviour
                 drawingPath.Add(tempPart);
                 tempPart = NewDrawingPathPart();
                 tempPart.SetActive(false);
-                if (currentPath.Any(item => item.junction == currentPuzzle.geometry[testPos.y, testPos.x]))
+                if(currentJunction.position == currentPuzzle.exitPoint && drawingDirection == currentPuzzle.exitDirection)
+                {
+                    currentEndPoint = currentPuzzle.exitWorldPosition;
+                    nextJunctionPosition = testPos;
+                }
+                else if (currentPath.Any(item => item.junction.position == testPos))
                 {
                     currentEndPoint = currentJunctionWorldPosition + drawingDirection * (int)(currentPuzzle.tileSize - currentPuzzle.pathRadius * 2);
                     nextJunctionPosition = new Vector2Int(-1, -1);
@@ -213,7 +220,15 @@ public class PuzzleController : MonoBehaviour
     {
         if(drawingState != DrawingState.NotDrawing)
         {
-            virtualMousePosition += Mouse.current.delta.ReadValue() * CanvasHandler.sensitivity;
+            virtualMousePosition += Vector2Int.RoundToInt(Mouse.current.delta.ReadValue() * CanvasHandler.sensitivity);
+            if(drawingState == DrawingState.OnPath
+                && ((drawingDirection.x == 1 && virtualMousePosition.x > currentEndPoint.x) ||
+                    (drawingDirection.x == -1 && virtualMousePosition.x < currentEndPoint.x) ||
+                    (drawingDirection.y == 1 && virtualMousePosition.y > currentEndPoint.y) ||
+                    (drawingDirection.y == -1 && virtualMousePosition.y < currentEndPoint.y)))
+            {
+                virtualMousePosition = currentEndPoint;
+            }
         }
     }
 
@@ -252,10 +267,10 @@ public class PuzzleController : MonoBehaviour
             position.y * currentPuzzle.tileSize + currentPuzzle.zeroPoint.y);
     }
 
-    void UpdateLastDrawingPart(Vector2Int currentWorldPos, DrawingPathPart drawingPathPart, Vector2Int toWorldPosition)
+    void UpdateDrawingPart(Vector2Int currentWorldPos, DrawingPathPart drawingPathPart, Vector2Int toWorldPosition)
     {
-        if (!currentJunction.neighbors.Any(item => item.direction.Equals(drawingDirection)))
-            toWorldPosition = currentWorldPos;
+        //if (!currentJunction.neighbors.Any(item => item.direction.Equals(drawingDirection)))
+        //    toWorldPosition = currentWorldPos;
         if (!toWorldPosition.Equals(Vector2Int.zero))
         {
             drawingPathPart.corner.transform.position = new Vector3(toWorldPosition.x, toWorldPosition.y, -1);
@@ -360,6 +375,7 @@ public class PuzzleController : MonoBehaviour
             puzzle.exitPoint.x * tileSize - puzzle.puzzleSizeX * tileSize / 2 + 40 * puzzle.exitDirection.x,
             puzzle.exitPoint.y * tileSize - puzzle.puzzleSizeY * tileSize / 2 + 40 * puzzle.exitDirection.y,
             0) + halfScreen;
+        currentPuzzle.exitWorldPosition = new Vector2Int((int)exitEnd.transform.position.x, (int)exitEnd.transform.position.y);
     }
 
     DrawingPathPart NewDrawingPathPart()

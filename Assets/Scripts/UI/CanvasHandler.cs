@@ -29,6 +29,7 @@ public class CanvasHandler : MonoBehaviour
         sensitivity = SensSlider.GetComponent<UnityEngine.UI.Slider>().value;
         SensInputFuield.GetComponent<TMP_InputField>().text = sensitivity.ToString();
     }
+
     public void OnSensInputFieldValueChanged() 
     {
         float.TryParse(SensInputFuield.GetComponent<TMP_InputField>().text, out sensitivity);
