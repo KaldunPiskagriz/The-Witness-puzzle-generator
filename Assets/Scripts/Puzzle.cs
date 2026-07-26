@@ -89,6 +89,9 @@ public static class Puzzle
                 }
             }
         }
+        //generate figures
+        puzzle.figures = new List<PuzzleFigure>();
+        //end
         return puzzle;
     }
 
@@ -113,6 +116,8 @@ public static class Puzzle
         public float widthScale;
         public int tileSize;
         public Vector2Int zeroPoint;
+
+        public List<PuzzleFigure> figures;
     }
 
     public class PuzzleJunction
@@ -144,6 +149,14 @@ public static class Puzzle
             this.direction = direction;
             this.neighbour = neighbour;
         }
+    }
+
+    public class PuzzleFigure
+    {
+        /// <summary>
+        /// position in puzzle squares between junctions in (x, y) style, (0, 0) is left down corner; +x = →; +y = ↑; 
+        /// </summary>
+        public Vector2Int position;
     }
 
     public struct PuzzleGenerationSettings

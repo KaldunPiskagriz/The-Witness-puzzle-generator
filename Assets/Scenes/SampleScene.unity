@@ -306,6 +306,30 @@ MonoBehaviour:
   tempCircle: {fileID: 549645571}
   mouseButtonPress: {fileID: 1120369429361536294, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   debugText: {fileID: 1719327783}
+  linearDownFallAnimationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0.0000016782433
+      value: 0.999769
+      inSlope: -0.99956465
+      outSlope: -0.99956465
+      tangentMode: 34
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0.00020599365
+      inSlope: -0.99956465
+      outSlope: -0.99956465
+      tangentMode: 34
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &409409091
 GameObject:
   m_ObjectHideFlags: 0

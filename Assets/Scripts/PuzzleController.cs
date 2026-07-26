@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -23,6 +24,9 @@ public class PuzzleController : MonoBehaviour
 
     [SerializeField]
     GameObject debugText;
+
+    [SerializeField]
+    AnimationCurve linearDownFallAnimationCurve;
 
     enum DrawingState
     {
@@ -258,6 +262,19 @@ public class PuzzleController : MonoBehaviour
         drawingState = DrawingState.NotDrawing;
         Cursor.lockState = CursorLockMode.None;
         Mouse.current.WarpCursorPosition(virtualMousePosition);
+
+        if(virtualMousePosition == currentPuzzle.exitWorldPosition)
+        {
+            bool checkResult = SolutionChecker.CheckSolution(currentPuzzle, currentPath.Select(item => item.junction.position).ToList());
+            if(checkResult)
+            {
+                StartCoroutine(FadeSolutionPathColor(0.25f, Color.lightBlue));
+            }
+        }
+        else
+        {
+            StartCoroutine(FadeOutAndDisposeSolutionPath(3));
+        }
         //Cursor.visible = true;
     }
 
@@ -408,10 +425,57 @@ public class PuzzleController : MonoBehaviour
             corner.GetComponent<SpriteRenderer>().color = color;
         }
 
+        public Color GetColor() => path.GetComponent<SpriteRenderer>().color;
+
+        public void SetAlpha(float a)
+        {
+            Color color = path.GetComponent<SpriteRenderer>().color;
+            color.a = a;
+            path.GetComponent<SpriteRenderer>().color = color;
+            corner.GetComponent<SpriteRenderer>().color = color;
+        }
+
         public void Dispose()
         {
             GameObject.Destroy(path);
             GameObject.Destroy(corner);
         }
+    }
+
+    IEnumerator FadeOutAndDisposeSolutionPath(float time)
+    {
+        float a = linearDownFallAnimationCurve.Evaluate(0);
+        drawingPath.ForEach(item => item.SetAlpha(a));
+        float elapsedTime = 0.0f;
+        while (time > elapsedTime)
+        {
+            elapsedTime += Time.deltaTime;
+            a = linearDownFallAnimationCurve.Evaluate(Mathf.InverseLerp(0, time, elapsedTime));
+            drawingPath.ForEach(item => item.SetAlpha(a));
+            yield return null;
+        }
+        drawingPath.ForEach(item => item.Dispose());
+        tempPart.Dispose();
+        drawingPath.Clear();
+    }
+
+    IEnumerator FadeSolutionPathColor(float time, Color requiredColor)
+    {
+        float a = 1 - linearDownFallAnimationCurve.Evaluate(0);
+        float elapsedTime = 0.0f;
+        Color initialColor = drawingPath[0].GetColor();
+        while (time > elapsedTime)
+        {
+            elapsedTime += Time.deltaTime;
+            Color newColor = initialColor;
+            float progress = 1 - linearDownFallAnimationCurve.Evaluate(Mathf.InverseLerp(0, time, elapsedTime));
+            newColor.r = Mathf.Lerp(initialColor.r, requiredColor.r, progress);
+            newColor.g = Mathf.Lerp(initialColor.g, requiredColor.g, progress);
+            newColor.b = Mathf.Lerp(initialColor.b, requiredColor.b, progress);
+            drawingPath.ForEach(item => item.SetColor(newColor));
+            yield return null;
+        }
+        drawingPath.ForEach(item => item.SetColor(requiredColor));
+        tempPart.SetColor(requiredColor);
     }
 }
